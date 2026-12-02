@@ -28,6 +28,8 @@ export function RevisionClient({
       if (res.success) {
         setSuccessMsg(`Generated ${res.count} notes (+${res.earnedXp} XP)`);
         router.refresh();
+      } else {
+        setError(res.error || "Failed to generate revision note.");
       }
     } catch (err: any) {
       setError(err.message || "An error occurred.");

@@ -7,6 +7,8 @@ import { ArrowLeft } from "lucide-react";
 import { QuizClient } from "./quiz-client";
 import { getPktDateKey, getPktEndOfDay, getPktStartOfDay } from "@/lib/timezone";
 
+export const maxDuration = 60;
+
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   await params;
   return {
