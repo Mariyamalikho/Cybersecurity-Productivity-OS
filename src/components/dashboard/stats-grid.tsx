@@ -29,7 +29,7 @@ export function StatsGrid({ user, stats }: { user: any, stats: any }) {
       title: "Journey Progress",
       value: `Day ${stats.journeyDay}`,
       icon: Zap,
-      trend: `${stats.activeHabitsCount} Active Habits`,
+      trend: `${stats.completedHabitsToday}/${stats.activeHabitsCount} Habits Done Today`,
       color: "text-orange-500",
       bg: "bg-orange-500/10",
       progress: Math.min(100, Math.round((stats.journeyDay / 150) * 100))

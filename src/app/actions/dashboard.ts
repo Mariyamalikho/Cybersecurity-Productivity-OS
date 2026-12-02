@@ -103,7 +103,13 @@ export async function getDashboardMetrics() {
   const diffTime = startOfCurrentDay.getTime() - startOfJourney.getTime();
   const journeyDay = diffTime >= 0 ? Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1 : 0;
   
-  const activeHabitsCount = habits.filter(h => h.status === "ACTIVE").length;
+  const activeHabitIds = new Set(habits.filter(h => h.status === "ACTIVE").map(h => h.id));
+  const activeHabitsCount = activeHabitIds.size;
+  const completedHabitsToday = new Set(
+    habitCompletions
+      .filter(hc => activeHabitIds.has(hc.habitId) && hc.completedAt >= startOfToday)
+      .map(hc => hc.habitId)
+  ).size;
 
   return {
     user,
@@ -112,7 +118,8 @@ export async function getDashboardMetrics() {
       focusHours,
       totalStreaks,
       journeyDay,
-      activeHabitsCount
+      activeHabitsCount,
+      completedHabitsToday
     },
     pendingTasks,
     upcomingDeadlines,

@@ -7,13 +7,19 @@ import { generateRevisionNote } from "@/app/actions/revision";
 import { Card, CardContent } from "@/components/ui/card";
 import { useRouter } from "next/navigation";
 
-export function RevisionClient({ initialNotes }: { initialNotes: any[] }) {
+export function RevisionClient({
+  initialNotes,
+  showYesterdayCatchup = false,
+}: {
+  initialNotes: any[];
+  showYesterdayCatchup?: boolean;
+}) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  const handleGenerate = async (type: "daily" | "weekly" | "monthly") => {
+  const handleGenerate = async (type: "daily" | "yesterday" | "weekly" | "monthly") => {
     try {
       setLoading(true);
       setError(null);
@@ -34,7 +40,17 @@ export function RevisionClient({ initialNotes }: { initialNotes: any[] }) {
     <div className="space-y-8 pb-16">
       {/* Action Bar */}
       <div className="flex flex-col sm:flex-row gap-4 items-center bg-card p-4 rounded-xl border border-border/40">
-        <div className="flex-1 flex gap-4 w-full">
+        <div className="flex-1 flex flex-col sm:flex-row gap-3 w-full">
+          {showYesterdayCatchup && (
+            <Button
+              onClick={() => handleGenerate("yesterday")}
+              disabled={loading}
+              className="flex-1 bg-amber-500 hover:bg-amber-400 text-black font-semibold cursor-pointer"
+            >
+              {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Clock className="w-4 h-4 mr-2" />}
+              Yesterday&apos;s Notes Review (Dec 1 — Today Only)
+            </Button>
+          )}
           <Button
             onClick={() => handleGenerate("daily")}
             disabled={loading}

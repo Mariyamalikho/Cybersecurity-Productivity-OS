@@ -3,7 +3,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { getTasks } from "@/app/actions/tasks";
 import { TaskClient } from "./task-client";
 import { TaskDialog } from "@/app/calendar/task-dialog";
-import { getPktEndOfDay, isSamePktDay } from "@/lib/timezone";
+import { prisma } from "@/lib/prisma";
+import { ensureUserExists } from "@/lib/auth";
+import { getPktDateKey, getPktEndOfDay, getPktStartOfDay, isSamePktDay } from "@/lib/timezone";
 
 export const metadata: Metadata = {
   title: "Daily Tasks & Objectives — Action Tracker",
@@ -13,9 +15,11 @@ export const metadata: Metadata = {
 };
 
 export default async function TasksPage() {
+  const user = await ensureUserExists();
   const allTasks = await getTasks();
   
   const endOfToday = getPktEndOfDay();
+  const todayKey = getPktDateKey();
   
   const tasks = allTasks.filter(t => {
     // Strictly show DAILY tasks due on or before today (overdue) + completed today
@@ -29,6 +33,49 @@ export default async function TasksPage() {
     
     return (isTodayOrPast && t.status === "PENDING") || completedToday || (!isTodayOrPast && t.status === "COMPLETED" && completedToday);
   });
+
+  // Today-only (2026-12-02 PKT) catch-up for missed Dec 1 Daily Synthesis Quiz & Notes Review
+  let yesterdayCatchup: {
+    dateLabel: string;
+    tasks: { id: string; title: string }[];
+    firstTaskId: string;
+    quizScore: number | null;
+    hasCornellNotes: boolean;
+  } | null = null;
+
+  if (todayKey === "2026-12-02") {
+    const dec1Ref = new Date("2026-12-01T12:00:00.000Z");
+    const dec1Start = getPktStartOfDay(dec1Ref);
+    const dec1End = getPktEndOfDay(dec1Ref);
+
+    const yesterdayCompleted = allTasks.filter(
+      t =>
+        t.status === "COMPLETED" &&
+        t.completedAt &&
+        new Date(t.completedAt) >= dec1Start &&
+        new Date(t.completedAt) <= dec1End
+    );
+
+    if (yesterdayCompleted.length > 0) {
+      const quizTask = yesterdayCompleted.find(t => t.quizResult != null);
+      const existingCornell = await prisma.revisionNote.findFirst({
+        where: {
+          userId: user.id,
+          NOT: { category: { startsWith: "__" } },
+          date: { gte: dec1Start, lte: dec1End },
+        },
+        select: { id: true },
+      });
+
+      yesterdayCatchup = {
+        dateLabel: "Dec 1, 2026",
+        tasks: yesterdayCompleted.map(t => ({ id: t.id, title: t.title })),
+        firstTaskId: yesterdayCompleted[0].id,
+        quizScore: quizTask?.quizResult?.score ?? null,
+        hasCornellNotes: existingCornell != null,
+      };
+    }
+  }
 
   return (
     <div className="flex flex-col h-full w-full bg-background/50">
@@ -50,7 +97,7 @@ export default async function TasksPage() {
 
           <Card className="border-border/40 bg-card/50">
             <CardContent className="p-0">
-              <TaskClient tasks={tasks} />
+              <TaskClient tasks={tasks} yesterdayCatchup={yesterdayCatchup} />
             </CardContent>
           </Card>
         </div>

@@ -112,12 +112,30 @@ interface TkrsWorkspaceProps {
     };
   };
   initialCornellNotes: any[];
+  initialTab?: string;
+  isYesterdayCatchupDay?: boolean;
 }
 
-export function TkrsWorkspace({ tkrsState, initialCornellNotes }: TkrsWorkspaceProps) {
+const VALID_TKRS_TABS = new Set([
+  "queue",
+  "cards",
+  "programming",
+  "mistakes",
+  "assessment",
+  "cornell",
+]);
+
+export function TkrsWorkspace({
+  tkrsState,
+  initialCornellNotes,
+  initialTab,
+  isYesterdayCatchupDay = false,
+}: TkrsWorkspaceProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [activeTab, setActiveTab] = useState("queue");
+  const [activeTab, setActiveTab] = useState(
+    initialTab && VALID_TKRS_TABS.has(initialTab) ? initialTab : "queue"
+  );
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -523,6 +541,44 @@ export function TkrsWorkspace({ tkrsState, initialCornellNotes }: TkrsWorkspaceP
           >
             Dismiss
           </Button>
+        </div>
+      )}
+
+      {/* Today-Only (Dec 2) Catch-Up Banner for Yesterday's Missed Review */}
+      {isYesterdayCatchupDay && (
+        <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-semibold text-foreground">
+                Yesterday&apos;s Missed Review (Dec 1, 2026) — Today Only
+              </span>
+              <Badge variant="outline" className="border-amber-500/40 text-amber-400 bg-amber-500/10 text-[10px]">
+                Dec 2 Special
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Review your overdue Dec 1 knowledge cards in Spaced Repetition or generate yesterday&apos;s Cornell Notes review.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            {tkrsState.overdueCards.length > 0 && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setActiveTab("queue")}
+                className="border-amber-500/40 text-amber-300 hover:bg-amber-500/10"
+              >
+                Review {tkrsState.overdueCards.length} Overdue Cards
+              </Button>
+            )}
+            <Button
+              size="sm"
+              onClick={() => setActiveTab("cornell")}
+              className="bg-amber-500 text-black hover:bg-amber-400 font-semibold"
+            >
+              Open Yesterday&apos;s Cornell Review
+            </Button>
+          </div>
         </div>
       )}
 
@@ -1940,7 +1996,10 @@ export function TkrsWorkspace({ tkrsState, initialCornellNotes }: TkrsWorkspaceP
 
         {/* TAB 6: CORNELL NOTES (PRESERVED EXISTING FEATURE) */}
         <TabsContent value="cornell" className="mt-6">
-          <RevisionClient initialNotes={initialCornellNotes} />
+          <RevisionClient
+            initialNotes={initialCornellNotes}
+            showYesterdayCatchup={isYesterdayCatchupDay}
+          />
         </TabsContent>
       </Tabs>
     </div>

@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { QuizClient } from "./quiz-client";
+import { getPktDateKey, getPktEndOfDay, getPktStartOfDay } from "@/lib/timezone";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   await params;
@@ -15,8 +16,15 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   };
 }
 
-export default async function QuizPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function QuizPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ date?: string }>;
+}) {
   const { id } = await params;
+  const { date } = await searchParams;
   const user = await ensureUserExists();
   if (!user) redirect("/sign-in");
 
@@ -27,21 +35,23 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
 
   if (!task) return notFound();
 
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
+  const isYesterdayCatchup = date === "2026-12-01" && getPktDateKey() === "2026-12-02";
+  const targetRef = isYesterdayCatchup ? new Date("2026-12-01T12:00:00.000Z") : new Date();
+  const startOfTargetDay = getPktStartOfDay(targetRef);
+  const endOfTargetDay = getPktEndOfDay(targetRef);
 
-  const completedToday = await prisma.task.findMany({
+  const completedInWindow = await prisma.task.findMany({
     where: {
       userId: user.id,
       status: "COMPLETED",
-      completedAt: { gte: startOfDay }
+      completedAt: { gte: startOfTargetDay, lte: endOfTargetDay }
     },
     select: { title: true }
   });
 
   const topicList =
-    completedToday.length > 0
-      ? completedToday.map(t => t.title)
+    completedInWindow.length > 0
+      ? completedInWindow.map(t => t.title)
       : [task.title];
 
   const combinedTopics = topicList.join(" | ");
@@ -55,7 +65,9 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
             <span>Tasks</span>
           </Link>
           <span>/</span>
-          <span className="text-foreground">Daily Synthesis Quiz</span>
+          <span className="text-foreground">
+            {isYesterdayCatchup ? "Yesterday's Catch-Up Quiz (Dec 1)" : "Daily Synthesis Quiz"}
+          </span>
         </div>
       </header>
 
@@ -63,9 +75,11 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
         <div className="max-w-3xl mx-auto space-y-6 pb-16">
           {task.quizResult ? (
             <div className="bg-card/50 border border-border/40 rounded-xl p-8 text-center space-y-4">
-              <h1 className="text-3xl font-bold">Daily Quiz Completed</h1>
+              <h1 className="text-3xl font-bold">
+                {isYesterdayCatchup ? "Yesterday's Catch-Up Quiz Completed" : "Daily Quiz Completed"}
+              </h1>
               <p className="text-muted-foreground text-lg">
-                You scored {task.quizResult.score}/10 on today's synthesis quiz.
+                You scored {task.quizResult.score}/10 on {isYesterdayCatchup ? "Dec 1's" : "today's"} synthesis quiz.
               </p>
               <div className="flex flex-wrap justify-center gap-2 pt-2">
                 {topicList.map((topic, idx) => (
@@ -88,11 +102,15 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
             <>
               <div className="space-y-3">
                 <h1 className="text-2xl md:text-3xl font-heading font-bold tracking-tight">
-                  Daily Synthesis Quiz
+                  {isYesterdayCatchup
+                    ? "Daily Synthesis Quiz — Dec 1 Catch-Up (Today Only)"
+                    : "Daily Synthesis Quiz"}
                 </h1>
                 <div className="space-y-2">
                   <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
-                    Testing all topics completed today ({topicList.length})
+                    {isYesterdayCatchup
+                      ? `Testing topics completed on Dec 1, 2026 (${topicList.length})`
+                      : `Testing all topics completed today (${topicList.length})`}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {topicList.map((topic, idx) => (

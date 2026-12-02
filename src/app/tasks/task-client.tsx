@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock, Brain, ExternalLink, Lock, CheckCircle2 } from "lucide-react";
+import { Clock, Brain, ExternalLink, Lock, CheckCircle2, BookOpen, Sparkles } from "lucide-react";
 import { toggleTask } from "@/app/actions/tasks";
 import { useTransition } from "react";
 import { format } from "date-fns";
@@ -16,7 +16,21 @@ type Task = {
   quizResult?: { score: number } | null;
 };
 
-export function TaskClient({ tasks }: { tasks: Task[] }) {
+type YesterdayCatchup = {
+  dateLabel: string;
+  tasks: { id: string; title: string }[];
+  firstTaskId: string;
+  quizScore: number | null;
+  hasCornellNotes: boolean;
+} | null;
+
+export function TaskClient({
+  tasks,
+  yesterdayCatchup,
+}: {
+  tasks: Task[];
+  yesterdayCatchup?: YesterdayCatchup;
+}) {
   const [isPending, startTransition] = useTransition();
 
   const handleToggle = (id: string, status: string) => {
@@ -67,6 +81,54 @@ export function TaskClient({ tasks }: { tasks: Task[] }) {
               Take Daily Quiz (10 Qs)
             </Link>
           )}
+        </div>
+      )}
+
+      {yesterdayCatchup && (
+        <div className="p-4 border-b border-amber-500/30 bg-amber-500/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className={`p-2 rounded-lg mt-0.5 ${yesterdayCatchup.quizScore != null ? "bg-green-500/10 text-green-500" : "bg-amber-500/15 text-amber-500"}`}>
+              {yesterdayCatchup.quizScore != null ? (
+                <CheckCircle2 className="w-5 h-5" />
+              ) : (
+                <Sparkles className="w-5 h-5" />
+              )}
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-semibold text-foreground">
+                  Yesterday&apos;s Catch-Up ({yesterdayCatchup.dateLabel}) — Today Only
+                </h3>
+                <span className="text-[10px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                  Dec 2 Special
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {yesterdayCatchup.quizScore != null
+                  ? `Yesterday's Daily Synthesis Quiz completed — Score: ${yesterdayCatchup.quizScore}/10 (+50 XP).`
+                  : `Unlocked for your ${yesterdayCatchup.tasks.length} completed tasks from yesterday (${yesterdayCatchup.tasks.map(t => t.title).join(", ")}).`}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {yesterdayCatchup.quizScore == null && (
+              <Link
+                href={`/tasks/${yesterdayCatchup.firstTaskId}/quiz?date=2026-12-01`}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-amber-500 text-black hover:bg-amber-400 rounded-md transition-colors"
+              >
+                <Brain className="w-3.5 h-3.5" />
+                Take Yesterday&apos;s Quiz (10 Qs)
+              </Link>
+            )}
+            <Link
+              href="/learning/revision?tab=cornell"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-muted hover:bg-muted/80 text-foreground border border-border/60 rounded-md transition-colors"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-purple-400" />
+              {yesterdayCatchup.hasCornellNotes ? "View Yesterday's Notes" : "Yesterday's Notes Review"}
+            </Link>
+          </div>
         </div>
       )}
 
