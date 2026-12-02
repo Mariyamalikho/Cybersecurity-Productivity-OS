@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { ensureUserExists } from "@/lib/auth";
 import { getTkrsState } from "@/app/actions/tkrs";
 import { TkrsWorkspace } from "@/components/revision/tkrs-workspace";
-import { getPktDateKey } from "@/lib/timezone";
 import { INTERNAL_REVISION_CATEGORIES } from "@/lib/tkrs";
 
 export const maxDuration = 60; // Allow AI generation to run up to 60s
@@ -22,7 +21,6 @@ export default async function RevisionPage({
 }) {
   const { tab } = await searchParams;
   const user = await ensureUserExists();
-  const isYesterdayCatchupDay = getPktDateKey() === "2026-12-02";
 
   const [notes, tkrsState] = await Promise.all([
     prisma.revisionNote.findMany({
@@ -60,7 +58,6 @@ export default async function RevisionPage({
             tkrsState={tkrsState}
             initialCornellNotes={notes}
             initialTab={tab}
-            isYesterdayCatchupDay={isYesterdayCatchupDay}
           />
         </div>
       </div>

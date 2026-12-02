@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ensureUserExists } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { generateWithFallback } from "@/lib/gemini";
-import { getPktDateKey, getPktEndOfDay, getPktStartOfDay } from "@/lib/timezone";
+import { getPktStartOfDay } from "@/lib/timezone";
 import fs from "fs";
 import path from "path";
 
@@ -46,31 +46,16 @@ function getLatestTilContext(): string {
   }
 }
 
-export async function generateRevisionNote(type: "daily" | "yesterday" | "weekly" | "monthly") {
+export async function generateRevisionNote(type: "daily" | "weekly" | "monthly") {
   try {
     const user = await ensureUserExists();
     if (!user) throw new Error("Unauthorized");
 
-    const isYesterdayCatchup = type === "yesterday";
-    if (isYesterdayCatchup && getPktDateKey() !== "2026-12-02") {
-      throw new Error("Yesterday's special catch-up review was only available on Dec 2, 2026.");
-    }
-
-    let startDate: Date;
-    let endDate: Date;
-    let noteDate = new Date();
-
-    if (isYesterdayCatchup) {
-      const dec1Ref = new Date("2026-12-01T12:00:00.000Z");
-      startDate = getPktStartOfDay(dec1Ref);
-      endDate = getPktEndOfDay(dec1Ref);
-      noteDate = new Date("2026-12-01T18:00:00.000Z"); // Dec 1 23:00 PKT
-    } else {
-      const daysAgo = type === "daily" ? 2 : type === "weekly" ? 7 : 30;
-      const todayStart = getPktStartOfDay();
-      startDate = new Date(todayStart.getTime() - daysAgo * 24 * 60 * 60 * 1000);
-      endDate = new Date();
-    }
+    const daysAgo = type === "daily" ? 2 : type === "weekly" ? 7 : 30;
+    const todayStart = getPktStartOfDay();
+    const startDate = new Date(todayStart.getTime() - daysAgo * 24 * 60 * 60 * 1000);
+    const endDate = new Date();
+    const noteDate = new Date();
 
     const completedTasks = await prisma.task.findMany({
       where: {
@@ -159,7 +144,7 @@ export async function generateRevisionNote(type: "daily" | "yesterday" | "weekly
       throw new Error("Failed to generate any valid revision notes.");
     }
 
-    const baseXp = type === "daily" || type === "yesterday" ? 15 : type === "weekly" ? 50 : 100;
+    const baseXp = type === "daily" ? 15 : type === "weekly" ? 50 : 100;
     await prisma.user.update({
       where: { id: user.id },
       data: { xp: { increment: baseXp } }
