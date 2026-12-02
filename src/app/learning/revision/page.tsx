@@ -4,6 +4,7 @@ import { ensureUserExists } from "@/lib/auth";
 import { getTkrsState } from "@/app/actions/tkrs";
 import { TkrsWorkspace } from "@/components/revision/tkrs-workspace";
 import { getPktDateKey } from "@/lib/timezone";
+import { INTERNAL_REVISION_CATEGORIES } from "@/lib/tkrs";
 
 export const maxDuration = 60; // Allow AI generation to run up to 60s
 
@@ -27,7 +28,7 @@ export default async function RevisionPage({
     prisma.revisionNote.findMany({
       where: {
         userId: user.id,
-        NOT: { category: { startsWith: "__" } },
+        category: { notIn: [...INTERNAL_REVISION_CATEGORIES] },
       },
       orderBy: { createdAt: "desc" },
     }),

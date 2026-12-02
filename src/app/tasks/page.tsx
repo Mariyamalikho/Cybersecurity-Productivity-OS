@@ -6,6 +6,7 @@ import { TaskDialog } from "@/app/calendar/task-dialog";
 import { prisma } from "@/lib/prisma";
 import { ensureUserExists } from "@/lib/auth";
 import { getPktDateKey, getPktEndOfDay, getPktStartOfDay, isSamePktDay } from "@/lib/timezone";
+import { INTERNAL_REVISION_CATEGORIES } from "@/lib/tkrs";
 
 export const metadata: Metadata = {
   title: "Daily Tasks & Objectives — Action Tracker",
@@ -61,7 +62,7 @@ export default async function TasksPage() {
       const existingCornell = await prisma.revisionNote.findFirst({
         where: {
           userId: user.id,
-          NOT: { category: { startsWith: "__" } },
+          category: { notIn: [...INTERNAL_REVISION_CATEGORIES] },
           date: { gte: dec1Start, lte: dec1End },
         },
         select: { id: true },

@@ -1,5 +1,14 @@
 export type RecallRating = "EASY" | "MODERATE" | "DIFFICULT" | "FORGOT";
 
+export const INTERNAL_REVISION_CATEGORIES = [
+  "__TKRS_CARD__",
+  "__TKRS_PROG__",
+  "__TKRS_MISTAKE__",
+  "__TKRS_CHECKLIST__",
+  "__TKRS_ASSESSMENT__",
+  "__STRATEGY_GUIDE_CONFIG__",
+] as const;
+
 export type RetentionStatus =
   | "NEW"
   | "LEARNING"

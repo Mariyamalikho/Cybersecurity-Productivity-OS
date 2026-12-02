@@ -21,6 +21,7 @@ import {
   getPktDateKey,
   getStartOfTodayPktDate,
   mapTaskCategoryToTkrsCategory,
+  INTERNAL_REVISION_CATEGORIES,
 } from "@/lib/tkrs";
 
 const CAT_CARD = "__TKRS_CARD__";
@@ -432,7 +433,7 @@ export async function syncCompletedTasksToCards() {
     prisma.revisionNote.findMany({
       where: {
         userId: user.id,
-        NOT: { category: { startsWith: "__" } },
+        category: { notIn: [...INTERNAL_REVISION_CATEGORIES] },
       },
     }),
   ]);
