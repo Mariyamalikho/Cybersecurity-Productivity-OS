@@ -76,6 +76,9 @@ export interface KnowledgeCardData {
   retentionStatus: RetentionStatus;
   sourceTaskId?: string;
   sourceMistakeId?: string;
+  savedResponses?: Partial<
+    Record<QuestionType, { answer: string; savedAt: string }>
+  >;
 }
 
 export interface KnowledgeCardScheduleData {

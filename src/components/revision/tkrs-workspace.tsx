@@ -27,6 +27,7 @@ import {
   Layers,
   Award,
   FileText,
+  Save,
 } from "lucide-react";
 import {
   KnowledgeCardRecord,
@@ -47,6 +48,7 @@ import {
   deleteKnowledgeCard,
   syncCompletedTasksToCards,
   recordActiveRecallReview,
+  saveRecallResponse,
   rescheduleCardReview,
   upsertProgrammingExercise,
   deleteProgrammingExercise,
@@ -140,11 +142,17 @@ export function TkrsWorkspace({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Active Recall Studio state
-  const [activeRecallCard, setActiveRecallCard] = useState<KnowledgeCardRecord | null>(
-    tkrsState.overdueCards[0] || tkrsState.dueTodayCards[0] || tkrsState.cards[0] || null
+  const [activeRecallCardId, setActiveRecallCardId] = useState<string | null>(
+    tkrsState.overdueCards[0]?.id || tkrsState.dueTodayCards[0]?.id || tkrsState.cards[0]?.id || null
   );
+  const activeRecallCard =
+    tkrsState.cards.find((c) => c.id === activeRecallCardId) ||
+    tkrsState.overdueCards[0] ||
+    tkrsState.dueTodayCards[0] ||
+    tkrsState.cards[0] ||
+    null;
   const [questionIdx, setQuestionIdx] = useState(0);
-  const [userRecallAnswer, setUserRecallAnswer] = useState("");
+  const [recallDrafts, setRecallDrafts] = useState<Record<string, string>>({});
   const [isAnswerRevealed, setIsAnswerRevealed] = useState(false);
   const [rescheduleDates, setRescheduleDates] = useState<Record<string, string>>({});
 
@@ -225,9 +233,8 @@ export function TkrsWorkspace({
   };
 
   const startCardRecall = (card: KnowledgeCardRecord) => {
-    setActiveRecallCard(card);
+    setActiveRecallCardId(card.id);
     setQuestionIdx(0);
-    setUserRecallAnswer("");
     setIsAnswerRevealed(false);
     setActiveTab("queue");
   };
@@ -244,20 +251,46 @@ export function TkrsWorkspace({
     });
   };
 
+  const handleSaveRecallAnswer = (qType: QuestionType, answerText: string) => {
+    if (!activeRecallCard) return;
+    const key = `${activeRecallCard.id}:${qType}`;
+    startTransition(async () => {
+      try {
+        await saveRecallResponse(activeRecallCard.id, qType, answerText);
+        setRecallDrafts((prev) => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+        notify(`Saved your ${QUESTION_TYPE_LABELS[qType]} answer.`);
+        router.refresh();
+      } catch (e: any) {
+        notify(e.message || "Failed to save recall answer", true);
+      }
+    });
+  };
+
   const handleRateRecall = (rating: RecallRating, qType: QuestionType) => {
     if (!activeRecallCard) return;
+    const key = `${activeRecallCard.id}:${qType}`;
+    const currentAnswer =
+      recallDrafts[key] ?? activeRecallCard.data.savedResponses?.[qType]?.answer ?? "";
     startTransition(async () => {
       try {
         const res = await recordActiveRecallReview(
           activeRecallCard.id,
           rating,
           qType,
-          userRecallAnswer
+          currentAnswer
         );
         notify(
           `Recorded ${rating} recall (+${res.xpReward} XP). Next review (${res.nextStage}) scheduled in ${res.intervalDays} day(s).`
         );
-        setUserRecallAnswer("");
+        setRecallDrafts((prev) => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
         setIsAnswerRevealed(false);
         router.refresh();
       } catch (e: any) {
@@ -494,6 +527,26 @@ export function TkrsWorkspace({
     : [];
   const currentQuestion =
     activeCardQuestions[questionIdx % Math.max(1, activeCardQuestions.length)];
+  const currentDraftKey =
+    activeRecallCard && currentQuestion
+      ? `${activeRecallCard.id}:${currentQuestion.questionType}`
+      : "";
+  const currentSavedEntry =
+    activeRecallCard && currentQuestion
+      ? activeRecallCard.data.savedResponses?.[currentQuestion.questionType]
+      : undefined;
+  const userRecallAnswer =
+    (currentDraftKey ? recallDrafts[currentDraftKey] : undefined) ??
+    currentSavedEntry?.answer ??
+    "";
+  const hasUnsavedDraft =
+    Boolean(currentDraftKey) &&
+    recallDrafts[currentDraftKey] !== undefined &&
+    recallDrafts[currentDraftKey] !== (currentSavedEntry?.answer ?? "");
+  const setUserRecallAnswer = (value: string) => {
+    if (!currentDraftKey) return;
+    setRecallDrafts((prev) => ({ ...prev, [currentDraftKey]: value }));
+  };
 
   return (
     <div className="space-y-6">
@@ -804,23 +857,31 @@ export function TkrsWorkspace({
                     <>
                       {/* Question Type Selector */}
                       <div className="flex flex-wrap gap-1.5">
-                        {activeCardQuestions.map((q, idx) => (
-                          <button
-                            key={idx}
-                            type="button"
-                            onClick={() => {
-                              setQuestionIdx(idx);
-                              setIsAnswerRevealed(false);
-                            }}
-                            className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
-                              questionIdx === idx
-                                ? "bg-primary/15 border-primary text-primary"
-                                : "bg-muted/30 border-border/40 text-muted-foreground hover:text-foreground"
-                            }`}
-                          >
-                            {QUESTION_TYPE_LABELS[q.questionType]}
-                          </button>
-                        ))}
+                        {activeCardQuestions.map((q, idx) => {
+                          const hasSaved = Boolean(
+                            activeRecallCard.data.savedResponses?.[q.questionType]?.answer
+                          );
+                          return (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => {
+                                setQuestionIdx(idx);
+                                setIsAnswerRevealed(false);
+                              }}
+                              className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors flex items-center gap-1.5 ${
+                                questionIdx === idx
+                                  ? "bg-primary/15 border-primary text-primary"
+                                  : "bg-muted/30 border-border/40 text-muted-foreground hover:text-foreground"
+                              }`}
+                            >
+                              <span>{QUESTION_TYPE_LABELS[q.questionType]}</span>
+                              {hasSaved && (
+                                <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />
+                              )}
+                            </button>
+                          );
+                        })}
                       </div>
 
                       {/* Question Prompt */}
@@ -863,9 +924,21 @@ export function TkrsWorkspace({
 
                       {/* User Memory Retrieval Input */}
                       <div className="space-y-2">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          Your Recall Response (Write from memory before revealing)
-                        </label>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                            Your Recall Response (Write from memory before revealing)
+                          </label>
+                          {hasUnsavedDraft ? (
+                            <span className="text-[11px] text-amber-400 font-medium">
+                              Unsaved changes
+                            </span>
+                          ) : currentSavedEntry?.savedAt ? (
+                            <span className="text-[11px] text-emerald-400 font-medium flex items-center gap-1">
+                              <CheckCircle2 className="w-3 h-3" />
+                              Saved ({new Date(currentSavedEntry.savedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})
+                            </span>
+                          ) : null}
+                        </div>
                         <Textarea
                           value={userRecallAnswer}
                           onChange={(e) => setUserRecallAnswer(e.target.value)}
@@ -873,6 +946,22 @@ export function TkrsWorkspace({
                           rows={4}
                           className="font-mono text-xs bg-background/50"
                         />
+                        <div className="flex justify-end">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={isPending || !currentQuestion}
+                            onClick={() =>
+                              currentQuestion &&
+                              handleSaveRecallAnswer(currentQuestion.questionType, userRecallAnswer)
+                            }
+                            className="gap-1.5 text-xs"
+                          >
+                            <Save className="w-3.5 h-3.5" />
+                            {isPending ? "Saving..." : "Save Answer"}
+                          </Button>
+                        </div>
                       </div>
 
                       {/* Reveal Toggle */}
@@ -985,19 +1074,26 @@ export function TkrsWorkspace({
                         </div>
 
                         {activeRecallCard.revision.history?.length > 0 && (
-                          <div className="space-y-1 max-h-32 overflow-y-auto pt-1">
+                          <div className="space-y-2 max-h-48 overflow-y-auto pt-1">
                             {activeRecallCard.revision.history.slice(0, 5).map((h) => (
                               <div
                                 key={h.id}
-                                className="flex items-center justify-between text-xs py-1 px-2 rounded bg-muted/20 text-muted-foreground"
+                                className="text-xs py-2 px-2.5 rounded bg-muted/20 text-muted-foreground space-y-1"
                               >
-                                <span>
-                                  <strong>{h.stage}</strong> • {QUESTION_TYPE_LABELS[h.questionType] || h.questionType}
-                                </span>
-                                <span className="font-mono">
-                                  {h.rating} &rarr; +{h.intervalDays}d (
-                                  {new Date(h.reviewedAt).toLocaleDateString()})
-                                </span>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span>
+                                    <strong>{h.stage}</strong> • {QUESTION_TYPE_LABELS[h.questionType] || h.questionType}
+                                  </span>
+                                  <span className="font-mono">
+                                    {h.rating} &rarr; +{h.intervalDays}d (
+                                    {new Date(h.reviewedAt).toLocaleDateString()})
+                                  </span>
+                                </div>
+                                {h.userAnswer && h.userAnswer.trim() && (
+                                  <p className="text-[11px] font-mono text-foreground/85 bg-background/40 border border-border/30 rounded px-2 py-1 whitespace-pre-wrap">
+                                    {h.userAnswer}
+                                  </p>
+                                )}
                               </div>
                             ))}
                           </div>

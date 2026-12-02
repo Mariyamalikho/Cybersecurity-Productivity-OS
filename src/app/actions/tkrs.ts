@@ -531,11 +531,24 @@ export async function recordActiveRecallReview(
       now
     );
 
+  const updatedSavedResponses = {
+    ...(cardData.savedResponses || {}),
+    ...(userAnswer && userAnswer.trim()
+      ? {
+          [questionType]: {
+            answer: userAnswer.trim(),
+            savedAt: now.toISOString(),
+          },
+        }
+      : {}),
+  };
+
   const updatedCardData: KnowledgeCardData = {
     ...cardData,
     lastReviewedDate: now.toISOString(),
     nextReviewDate,
     retentionStatus,
+    savedResponses: updatedSavedResponses,
   };
 
   await prisma.revisionNote.update({
@@ -567,6 +580,48 @@ export async function recordActiveRecallReview(
     retentionStatus,
     xpReward,
   };
+}
+
+export async function saveRecallResponse(
+  cardId: string,
+  questionType: QuestionType,
+  userAnswer: string
+) {
+  const user = await ensureUserExists();
+  const row = await prisma.revisionNote.findFirst({
+    where: { id: cardId, userId: user.id, category: CAT_CARD },
+  });
+
+  if (!row) throw new Error("Knowledge card not found.");
+
+  const trimmed = userAnswer.trim();
+  const cardData = row.cues as unknown as KnowledgeCardData;
+  const nowIso = new Date().toISOString();
+
+  const updatedSavedResponses = { ...(cardData.savedResponses || {}) };
+  if (trimmed) {
+    updatedSavedResponses[questionType] = {
+      answer: trimmed,
+      savedAt: nowIso,
+    };
+  } else {
+    delete updatedSavedResponses[questionType];
+  }
+
+  const updatedCardData: KnowledgeCardData = {
+    ...cardData,
+    savedResponses: updatedSavedResponses,
+  };
+
+  await prisma.revisionNote.update({
+    where: { id: cardId },
+    data: {
+      cues: updatedCardData as any,
+    },
+  });
+
+  revalidateTkrsPaths();
+  return { success: true, savedAt: nowIso };
 }
 
 export async function rescheduleCardReview(
