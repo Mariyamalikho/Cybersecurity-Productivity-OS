@@ -3,7 +3,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import { getTasks } from "@/app/actions/tasks";
 import { TaskClient } from "./task-client";
 import { TaskDialog } from "@/app/calendar/task-dialog";
-import { getPktEndOfDay, isSamePktDay } from "@/lib/timezone";
+import { prisma } from "@/lib/prisma";
+import { ensureUserExists } from "@/lib/auth";
+import { formatPktDayKey, getPktDateKey, getPktEndOfDay, isSamePktDay } from "@/lib/timezone";
+import { INTERNAL_REVISION_CATEGORIES } from "@/lib/tkrs";
+
+export const maxDuration = 60;
 
 export const metadata: Metadata = {
   title: "Daily Tasks & Objectives — Action Tracker",
@@ -13,22 +18,71 @@ export const metadata: Metadata = {
 };
 
 export default async function TasksPage() {
-  const allTasks = await getTasks();
-  
+  const user = await ensureUserExists();
+  const [allTasks, cornellNotes] = await Promise.all([
+    getTasks(),
+    prisma.revisionNote.findMany({
+      where: {
+        userId: user.id,
+        category: { notIn: [...INTERNAL_REVISION_CATEGORIES] },
+      },
+      select: { date: true },
+    }),
+  ]);
+
   const endOfToday = getPktEndOfDay();
-  
-  const tasks = allTasks.filter(t => {
-    // Strictly show DAILY tasks due on or before today (overdue) + completed today
+  const todayKey = getPktDateKey();
+  const cornellDayKeys = new Set(cornellNotes.map((n) => getPktDateKey(new Date(n.date))));
+
+  // Today's tasks: DAILY tasks due today, plus unscheduled tasks due today/pending or completed today
+  const tasks = allTasks.filter((t) => {
     if (t.scope !== "DAILY") return false;
-    
-    if (!t.dueDate) return true;
-    
-    const dueDate = new Date(t.dueDate);
-    const isTodayOrPast = dueDate <= endOfToday;
-    const completedToday = t.status === "COMPLETED" && t.completedAt && isSamePktDay(new Date(t.completedAt), new Date());
-    
-    return (isTodayOrPast && t.status === "PENDING") || completedToday || (!isTodayOrPast && t.status === "COMPLETED" && completedToday);
+    if (!t.dueDate) {
+      const completedToday =
+        t.status === "COMPLETED" && t.completedAt && isSamePktDay(new Date(t.completedAt), new Date());
+      return t.status === "PENDING" || Boolean(completedToday);
+    }
+    return getPktDateKey(new Date(t.dueDate)) === todayKey;
   });
+
+  // Group past-due DAILY tasks by their scheduled PKT due date so missed days unlock their own quiz & notes once finished
+  const pastByDay = new Map<string, typeof allTasks>();
+  for (const t of allTasks) {
+    if (t.scope !== "DAILY" || !t.dueDate) continue;
+    const due = new Date(t.dueDate);
+    if (due > endOfToday) continue;
+    const dayKey = getPktDateKey(due);
+    if (dayKey >= todayKey) continue;
+    const bucket = pastByDay.get(dayKey) || [];
+    bucket.push(t);
+    pastByDay.set(dayKey, bucket);
+  }
+
+  const catchupGroups = Array.from(pastByDay.entries())
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([dayKey, dayTasks]) => {
+      const hasPending = dayTasks.some((t) => t.status === "PENDING");
+      const hasCompletedToday = dayTasks.some(
+        (t) =>
+          t.status === "COMPLETED" &&
+          t.completedAt &&
+          isSamePktDay(new Date(t.completedAt), new Date())
+      );
+      const quizTask = dayTasks.find((t) => t.quizResult != null);
+      const hasCornellNotes = cornellDayKeys.has(dayKey);
+      const allCompleted = dayTasks.length > 0 && dayTasks.every((t) => t.status === "COMPLETED");
+      return {
+        dayKey,
+        label: formatPktDayKey(dayKey),
+        tasks: dayTasks,
+        firstTaskId: dayTasks[0]?.id || "",
+        quizScore: quizTask?.quizResult?.score ?? null,
+        hasCornellNotes,
+        allCompleted,
+        shouldShow: hasPending || hasCompletedToday || (allCompleted && (!quizTask || !hasCornellNotes)),
+      };
+    })
+    .filter((g) => g.shouldShow);
 
   return (
     <div className="flex flex-col h-full w-full bg-background/50">
@@ -50,7 +104,12 @@ export default async function TasksPage() {
 
           <Card className="border-border/40 bg-card/50">
             <CardContent className="p-0">
-              <TaskClient tasks={tasks} />
+              <TaskClient
+                tasks={tasks}
+                todayKey={todayKey}
+                hasTodayCornellNotes={cornellDayKeys.has(todayKey)}
+                catchupGroups={catchupGroups}
+              />
             </CardContent>
           </Card>
         </div>

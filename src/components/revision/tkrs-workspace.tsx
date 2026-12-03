@@ -115,6 +115,7 @@ interface TkrsWorkspaceProps {
   };
   initialCornellNotes: any[];
   initialTab?: string;
+  pendingDailyNotes?: { dayKey: string; label: string; taskCount: number }[];
 }
 
 const VALID_TKRS_TABS = new Set([
@@ -130,6 +131,7 @@ export function TkrsWorkspace({
   tkrsState,
   initialCornellNotes,
   initialTab,
+  pendingDailyNotes = [],
 }: TkrsWorkspaceProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -2052,7 +2054,10 @@ export function TkrsWorkspace({
 
         {/* TAB 6: CORNELL NOTES (PRESERVED EXISTING FEATURE) */}
         <TabsContent value="cornell" className="mt-6">
-          <RevisionClient initialNotes={initialCornellNotes} />
+          <RevisionClient
+            initialNotes={initialCornellNotes}
+            pendingDailyNotes={pendingDailyNotes}
+          />
         </TabsContent>
       </Tabs>
     </div>

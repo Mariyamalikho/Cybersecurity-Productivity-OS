@@ -5,7 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { QuizClient } from "./quiz-client";
-import { getPktEndOfDay, getPktStartOfDay } from "@/lib/timezone";
+import { formatPktDayKey, getPktDateKey, getPktDayBounds, getPktEndOfDay, getPktStartOfDay } from "@/lib/timezone";
 
 export const maxDuration = 60;
 
@@ -18,8 +18,15 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   };
 }
 
-export default async function QuizPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function QuizPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ day?: string }>;
+}) {
   const { id } = await params;
+  const { day } = await searchParams;
   const user = await ensureUserExists();
   if (!user) redirect("/sign-in");
 
@@ -30,24 +37,39 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
 
   if (!task) return notFound();
 
-  const startOfDay = getPktStartOfDay();
-  const endOfDay = getPktEndOfDay();
+  const validDayKey = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
+  const todayKey = getPktDateKey();
+  const isPastDay = Boolean(validDayKey && validDayKey !== todayKey);
 
-  const completedToday = await prisma.task.findMany({
-    where: {
-      userId: user.id,
-      status: "COMPLETED",
-      completedAt: { gte: startOfDay, lte: endOfDay }
-    },
-    select: { title: true }
+  const bounds = validDayKey
+    ? getPktDayBounds(validDayKey)
+    : { start: getPktStartOfDay(), end: getPktEndOfDay() };
+
+  const completedInWindow = await prisma.task.findMany({
+    where: validDayKey
+      ? {
+          userId: user.id,
+          scope: "DAILY",
+          status: "COMPLETED",
+          dueDate: { gte: bounds.start, lte: bounds.end }
+        }
+      : {
+          userId: user.id,
+          status: "COMPLETED",
+          completedAt: { gte: bounds.start, lte: bounds.end }
+        },
+    include: { quizResult: true },
   });
 
+  const existingDayQuiz = task.quizResult || completedInWindow.find(t => t.quizResult != null)?.quizResult || null;
+
   const topicList =
-    completedToday.length > 0
-      ? completedToday.map(t => t.title)
+    completedInWindow.length > 0
+      ? completedInWindow.map(t => t.title)
       : [task.title];
 
   const combinedTopics = topicList.join(" | ");
+  const dayLabel = validDayKey ? formatPktDayKey(validDayKey) : "today";
 
   return (
     <div className="flex flex-col h-full w-full bg-background/50">
@@ -58,17 +80,19 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
             <span>Tasks</span>
           </Link>
           <span>/</span>
-          <span className="text-foreground">Daily Synthesis Quiz</span>
+          <span className="text-foreground">
+            {isPastDay ? `Daily Synthesis Quiz (${dayLabel})` : "Daily Synthesis Quiz"}
+          </span>
         </div>
       </header>
 
       <div className="flex-1 overflow-y-auto overflow-x-hidden p-6 md:p-8 min-h-[0px]">
         <div className="max-w-3xl mx-auto space-y-6 pb-16">
-          {task.quizResult ? (
+          {existingDayQuiz ? (
             <div className="bg-card/50 border border-border/40 rounded-xl p-8 text-center space-y-4">
               <h1 className="text-3xl font-bold">Daily Quiz Completed</h1>
               <p className="text-muted-foreground text-lg">
-                You scored {task.quizResult.score}/10 on today's synthesis quiz.
+                You scored {existingDayQuiz.score}/10 on {isPastDay ? `${dayLabel}'s` : "today's"} synthesis quiz.
               </p>
               <div className="flex flex-wrap justify-center gap-2 pt-2">
                 {topicList.map((topic, idx) => (
@@ -91,11 +115,13 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
             <>
               <div className="space-y-3">
                 <h1 className="text-2xl md:text-3xl font-heading font-bold tracking-tight">
-                  Daily Synthesis Quiz
+                  {isPastDay ? `Daily Synthesis Quiz — ${dayLabel}` : "Daily Synthesis Quiz"}
                 </h1>
                 <div className="space-y-2">
                   <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
-                    Testing all topics completed today ({topicList.length})
+                    {isPastDay
+                      ? `Testing all topics completed for ${dayLabel} (${topicList.length})`
+                      : `Testing all topics completed today (${topicList.length})`}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {topicList.map((topic, idx) => (

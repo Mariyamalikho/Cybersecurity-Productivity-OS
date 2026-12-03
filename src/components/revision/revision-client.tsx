@@ -7,18 +7,24 @@ import { generateRevisionNote } from "@/app/actions/revision";
 import { Card, CardContent } from "@/components/ui/card";
 import { useRouter } from "next/navigation";
 
-export function RevisionClient({ initialNotes }: { initialNotes: any[] }) {
+export function RevisionClient({
+  initialNotes,
+  pendingDailyNotes = [],
+}: {
+  initialNotes: any[];
+  pendingDailyNotes?: { dayKey: string; label: string; taskCount: number }[];
+}) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  const handleGenerate = async (type: "daily" | "weekly" | "monthly") => {
+  const handleGenerate = async (type: "daily" | "weekly" | "monthly", dayKey?: string) => {
     try {
       setLoading(true);
       setError(null);
       setSuccessMsg(null);
-      const res = await generateRevisionNote(type);
+      const res = await generateRevisionNote(type, dayKey);
       if (res.success) {
         setSuccessMsg(`Generated ${res.count} notes (+${res.earnedXp} XP)`);
         router.refresh();
@@ -36,11 +42,22 @@ export function RevisionClient({ initialNotes }: { initialNotes: any[] }) {
     <div className="space-y-8 pb-16">
       {/* Action Bar */}
       <div className="flex flex-col sm:flex-row gap-4 items-center bg-card p-4 rounded-xl border border-border/40">
-        <div className="flex-1 flex gap-4 w-full">
+        <div className="flex-1 flex flex-wrap gap-3 w-full">
+          {pendingDailyNotes.map((item) => (
+            <Button
+              key={item.dayKey}
+              onClick={() => handleGenerate("daily", item.dayKey)}
+              disabled={loading}
+              className="flex-1 min-w-[200px] bg-amber-500 hover:bg-amber-400 text-black font-semibold cursor-pointer"
+            >
+              {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Clock className="w-4 h-4 mr-2" />}
+              Generate {item.label} Notes ({item.taskCount} tasks)
+            </Button>
+          ))}
           <Button
             onClick={() => handleGenerate("daily")}
             disabled={loading}
-            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
+            className="flex-1 min-w-[180px] bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <BookCheck className="w-4 h-4 mr-2" />}
             Generate Daily Review
@@ -49,7 +66,7 @@ export function RevisionClient({ initialNotes }: { initialNotes: any[] }) {
             onClick={() => handleGenerate("weekly")}
             disabled={loading}
             variant="outline"
-            className="flex-1 cursor-pointer"
+            className="flex-1 min-w-[180px] cursor-pointer"
           >
             Generate Weekly Review
           </Button>

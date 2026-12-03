@@ -57,12 +57,19 @@ export async function saveQuizResult(taskId: string, score: number) {
     const user = await ensureUserExists();
     if (!user) throw new Error("Unauthorized");
 
+    const task = await prisma.task.findFirst({
+      where: { id: taskId, userId: user.id }
+    });
+    if (!task) {
+      throw new Error("Task not found");
+    }
+
     const existingResult = await prisma.quizResult.findUnique({
       where: { taskId }
     });
 
     if (existingResult) {
-      throw new Error("Quiz already completed for today.");
+      throw new Error("Quiz already completed for this day.");
     }
 
     await prisma.quizResult.create({
@@ -79,10 +86,9 @@ export async function saveQuizResult(taskId: string, score: number) {
       data: { xp: { increment: 50 } }
     });
 
-    const task = await prisma.task.findUnique({ where: { id: taskId } });
-    if (task?.status !== "COMPLETED") {
+    if (task.status !== "COMPLETED") {
       await prisma.task.update({
-        where: { id: taskId },
+        where: { id: taskId, userId: user.id },
         data: {
           status: "COMPLETED",
           completedAt: new Date()

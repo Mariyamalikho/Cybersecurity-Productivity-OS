@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ensureUserExists } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { generateWithFallback } from "@/lib/gemini";
-import { getPktStartOfDay } from "@/lib/timezone";
+import { getPktDayBounds, getPktStartOfDay } from "@/lib/timezone";
 import fs from "fs";
 import path from "path";
 
@@ -46,28 +46,52 @@ function getLatestTilContext(): string {
   }
 }
 
-export async function generateRevisionNote(type: "daily" | "weekly" | "monthly") {
+export async function generateRevisionNote(
+  type: "daily" | "weekly" | "monthly",
+  dayKey?: string
+) {
   try {
     const user = await ensureUserExists();
     if (!user) throw new Error("Unauthorized");
 
-    const daysAgo = type === "daily" ? 2 : type === "weekly" ? 7 : 30;
-    const todayStart = getPktStartOfDay();
-    const startDate = new Date(todayStart.getTime() - daysAgo * 24 * 60 * 60 * 1000);
-    const endDate = new Date();
-    const noteDate = new Date();
+    const isValidDayKey = Boolean(dayKey && /^\d{4}-\d{2}-\d{2}$/.test(dayKey));
+    let noteDate = new Date();
+    let completedTasks: { title: string; category: string }[];
 
-    const completedTasks = await prisma.task.findMany({
-      where: {
-        userId: user.id,
-        status: "COMPLETED",
-        completedAt: { gte: startDate, lte: endDate }
-      },
-      select: { title: true, category: true }
-    });
+    if (type === "daily" && isValidDayKey && dayKey) {
+      const bounds = getPktDayBounds(dayKey);
+      noteDate = bounds.noteDate;
+      completedTasks = await prisma.task.findMany({
+        where: {
+          userId: user.id,
+          scope: "DAILY",
+          status: "COMPLETED",
+          dueDate: { gte: bounds.start, lte: bounds.end }
+        },
+        select: { title: true, category: true }
+      });
+    } else {
+      const daysAgo = type === "daily" ? 2 : type === "weekly" ? 7 : 30;
+      const todayStart = getPktStartOfDay();
+      const startDate = new Date(todayStart.getTime() - daysAgo * 24 * 60 * 60 * 1000);
+      const endDate = new Date();
+
+      completedTasks = await prisma.task.findMany({
+        where: {
+          userId: user.id,
+          status: "COMPLETED",
+          completedAt: { gte: startDate, lte: endDate }
+        },
+        select: { title: true, category: true }
+      });
+    }
 
     if (completedTasks.length === 0) {
-      throw new Error(`No completed tasks found for ${type} revision.`);
+      throw new Error(
+        isValidDayKey
+          ? `No completed tasks found for ${dayKey}.`
+          : `No completed tasks found for ${type} revision.`
+      );
     }
 
     const tilContext = getLatestTilContext();

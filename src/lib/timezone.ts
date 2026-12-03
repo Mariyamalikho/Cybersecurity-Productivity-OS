@@ -44,3 +44,29 @@ export function isSamePktDay(dateA: Date | string, dateB: Date | string = new Da
   const dB = typeof dateB === "string" ? new Date(dateB) : dateB;
   return getPktDateKey(dA) === getPktDateKey(dB);
 }
+
+/**
+ * Returns PKT start/end UTC boundaries and a canonical evening timestamp for a "YYYY-MM-DD" dayKey.
+ */
+export function getPktDayBounds(dayKey: string): { start: Date; end: Date; noteDate: Date } {
+  const ref = new Date(`${dayKey}T12:00:00.000Z`);
+  return {
+    start: getPktStartOfDay(ref),
+    end: getPktEndOfDay(ref),
+    noteDate: new Date(`${dayKey}T18:00:00.000Z`),
+  };
+}
+
+/**
+ * Formats a "YYYY-MM-DD" PKT dayKey into a readable label such as "Dec 2, 2026".
+ */
+export function formatPktDayKey(dayKey: string): string {
+  const [y, m, d] = dayKey.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  return dt.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
