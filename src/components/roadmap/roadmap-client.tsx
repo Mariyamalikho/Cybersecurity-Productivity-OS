@@ -63,7 +63,7 @@ export function RoadmapClient() {
                   </div>
                   <div className="bg-muted/30 p-4 rounded-lg border border-border/40">
                     <p className="font-bold text-foreground mb-1">Master's Milestones</p>
-                    <p className="text-muted-foreground text-xs">Check university portals weekly. Don't miss Winter 2026/Spring 2027 deadlines.</p>
+                    <p className="text-muted-foreground text-xs">Check university portals weekly. Don't miss 2026/2027 scholarship &amp; university deadlines.</p>
                   </div>
                 </div>
               </div>
@@ -78,7 +78,7 @@ export function RoadmapClient() {
               <div className="flex items-center justify-between">
                 <div>
                   <CardTitle className="text-xl text-primary">Phase 1: Mandatory Foundations & Python Basics</CardTitle>
-                  <CardDescription className="mt-1">Estimated Duration: November 2026 (Weeks 1–4)</CardDescription>
+                  <CardDescription className="mt-1">Estimated Duration: December 2026 (Weeks 1–4)</CardDescription>
                 </div>
                 <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
                   <Clock className="w-3 h-3 mr-1" />
@@ -95,8 +95,8 @@ export function RoadmapClient() {
                 </h3>
                 <ul className="space-y-3 text-sm text-muted-foreground">
                   <li className="flex gap-3"><CheckCircle2 className="w-5 h-5 text-primary shrink-0" /> <span><strong>Google IT Automation with Python:</strong> Replaces generic IT Support. Master OS interaction, Git, and troubleshooting via scripts.</span></li>
-                  <li className="flex gap-3"><CheckCircle2 className="w-5 h-5 text-primary shrink-0" /> <span><strong>90 Days of Cyber (Days 1-14):</strong> Network+ & Security+ fundamentals (Professor Messer).</span></li>
-                  <li className="flex gap-3"><CheckCircle2 className="w-5 h-5 text-primary shrink-0" /> <span><strong>90 Days of Cyber (Days 15-28):</strong> Linux Journey, Cisco NetAcad Linux Unhatched, LabEx.</span></li>
+                  <li className="flex gap-3"><CheckCircle2 className="w-5 h-5 text-primary shrink-0" /> <span><strong>90 Days of Cyber (Days 1–22):</strong> Network+ N10-009 (15 days) &amp; Security+ SY0-701 (7 days) (Professor Messer).</span></li>
+                  <li className="flex gap-3"><CheckCircle2 className="w-5 h-5 text-primary shrink-0" /> <span><strong>90 Days of Cyber (Days 23–36):</strong> Linux Journey, Cisco NetAcad Linux Unhatched, LabEx.</span></li>
                   <li className="flex gap-3"><CheckCircle2 className="w-5 h-5 text-primary shrink-0" /> <span><strong>Intro to Cyber Security (NYU):</strong> Security fundamentals, threat landscape, cryptography basics.</span></li>
                 </ul>
               </div>
@@ -135,7 +135,7 @@ export function RoadmapClient() {
               <div className="flex items-center justify-between">
                 <div>
                   <CardTitle className="text-xl text-primary">Phase 2: Cybersecurity Core & Applied Python</CardTitle>
-                  <CardDescription className="mt-1">Estimated Duration: December 2026 – January 2027 (Weeks 5–12)</CardDescription>
+                  <CardDescription className="mt-1">Estimated Duration: January – February 2027 (Weeks 5–12)</CardDescription>
                 </div>
                 <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
                   <Clock className="w-3 h-3 mr-1" />
@@ -162,7 +162,7 @@ export function RoadmapClient() {
                 </h3>
                 <ul className="space-y-3 text-sm text-muted-foreground">
                   <li className="flex gap-3"><Terminal className="w-5 h-5 text-primary shrink-0" /> <span><strong>Python File I/O & Scripts:</strong> Master opening, reading, and writing to logs. Save all scripts to GitHub.</span></li>
-                  <li className="flex gap-3"><Terminal className="w-5 h-5 text-primary shrink-0" /> <span><strong>90 Days of Cyber (Days 29-77):</strong> Python Scripts, Traffic Analysis (Wireshark/Suricata), Git, ELK Stack, Cloud (AWS/GCP/Azure).</span></li>
+                  <li className="flex gap-3"><Terminal className="w-5 h-5 text-primary shrink-0" /> <span><strong>90 Days of Cyber (Days 37–85):</strong> Python Scripts, Traffic Analysis (Wireshark/Suricata), Git, ELK Stack, Cloud (AWS/GCP/Azure).</span></li>
                   <li className="flex gap-3"><Terminal className="w-5 h-5 text-primary shrink-0" /> <span><strong>CTF Participation:</strong> Hack The Box, TryHackMe, picoCTF and OverTheWire Bandit challenges.</span></li>
                 </ul>
               </div>
@@ -177,7 +177,7 @@ export function RoadmapClient() {
               <div className="flex items-center justify-between">
                 <div>
                   <CardTitle className="text-xl text-primary">Phase 3: Portfolio Projects & Platform Strategy</CardTitle>
-                  <CardDescription className="mt-1">Estimated Duration: February 2027 (Weeks 13–17)</CardDescription>
+                  <CardDescription className="mt-1">Estimated Duration: March 2027 (Weeks 13–17)</CardDescription>
                 </div>
                 <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
                   <Clock className="w-3 h-3 mr-1" />
@@ -250,7 +250,7 @@ export function RoadmapClient() {
               <div className="flex items-center justify-between">
                 <div>
                   <CardTitle className="text-xl text-primary">Phase 4: Research, Publication & Master's App</CardTitle>
-                  <CardDescription className="mt-1">Estimated Duration: March 2027 (Weeks 18–22)</CardDescription>
+                  <CardDescription className="mt-1">Estimated Duration: April – Early May 2027 (Weeks 18–22)</CardDescription>
                 </div>
                 <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
                   <Clock className="w-3 h-3 mr-1" />
@@ -303,24 +303,24 @@ export function RoadmapClient() {
                   </thead>
                   <tbody className="divide-y divide-border/40">
                     <tr className="bg-card/30">
-                      <td className="px-4 py-3 font-medium text-foreground">Nov 2026 (Weeks 1-4)</td>
+                      <td className="px-4 py-3 font-medium text-foreground">Dec 2026 (Weeks 1-4)</td>
                       <td className="px-4 py-3 text-muted-foreground">Python (Basics/Loops), Google IT Automation, Net+/Sec+</td>
-                      <td className="px-4 py-3 text-muted-foreground">Foundations & Simple Scripts</td>
+                      <td className="px-4 py-3 text-muted-foreground">Foundations &amp; Simple Scripts</td>
                     </tr>
                     <tr className="bg-card/50">
-                      <td className="px-4 py-3 font-medium text-foreground">Dec 2026 – Jan 2027 (Weeks 5-12)</td>
+                      <td className="px-4 py-3 font-medium text-foreground">Jan – Feb 2027 (Weeks 5-12)</td>
                       <td className="px-4 py-3 text-muted-foreground">C/C++, Traffic Analysis, Python File I/O, ELK</td>
-                      <td className="px-4 py-3 text-muted-foreground">Certifications & System Security Basics</td>
+                      <td className="px-4 py-3 text-muted-foreground">Certifications &amp; System Security Basics</td>
                     </tr>
                     <tr className="bg-card/30">
-                      <td className="px-4 py-3 font-medium text-foreground">Feb 2027 (Weeks 13-17)</td>
+                      <td className="px-4 py-3 font-medium text-foreground">Mar 2027 (Weeks 13-17)</td>
                       <td className="px-4 py-3 text-muted-foreground">Python Flask/Pandas, AutoShield, ICD Vault</td>
-                      <td className="px-4 py-3 text-muted-foreground">AutoShield Pakistan & ICD Vault MVP built</td>
+                      <td className="px-4 py-3 text-muted-foreground">AutoShield Pakistan &amp; ICD Vault MVP built</td>
                     </tr>
                     <tr className="bg-card/50">
-                      <td className="px-4 py-3 font-medium text-foreground">Mar 2027 (Weeks 18-22)</td>
+                      <td className="px-4 py-3 font-medium text-foreground">Apr – May 2027 (Weeks 18-22)</td>
                       <td className="px-4 py-3 text-muted-foreground">Writing, IELTS, App Assembly, Refactoring</td>
-                      <td className="px-4 py-3 text-muted-foreground">Master's Applications Submitted & Paper Drafted</td>
+                      <td className="px-4 py-3 text-muted-foreground">Master&apos;s Applications Submitted &amp; Paper Drafted</td>
                     </tr>
                   </tbody>
                 </table>
