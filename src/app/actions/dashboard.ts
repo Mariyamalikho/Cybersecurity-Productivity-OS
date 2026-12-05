@@ -14,7 +14,6 @@ export async function getDashboardMetrics() {
 
   // Execute independent database queries in parallel for maximum performance
   const [
-    completedTasksToday,
     pomodoroSessions,
     habits,
     pendingTasks,
@@ -23,21 +22,16 @@ export async function getDashboardMetrics() {
     upcomingDeadlines,
     firstDailyTask
   ] = await Promise.all([
-    prisma.task.count({
-      where: {
-        userId: user.id,
-        status: "COMPLETED",
-        completedAt: { gte: startOfToday }
-      }
-    }),
     prisma.pomodoroSession.findMany({
       where: {
         userId: user.id,
         completedAt: { gte: sevenDaysAgo }
-      }
+      },
+      select: { duration: true, completedAt: true }
     }),
     prisma.habit.findMany({
-      where: { userId: user.id }
+      where: { userId: user.id },
+      select: { id: true, status: true, currentStreak: true }
     }),
     prisma.task.findMany({
       where: {
@@ -52,10 +46,12 @@ export async function getDashboardMetrics() {
       take: 4
     }),
     prisma.habitCompletion.findMany({
-      where: { habit: { userId: user.id }, completedAt: { gte: thirtyDaysAgo } }
+      where: { habit: { userId: user.id }, completedAt: { gte: thirtyDaysAgo } },
+      select: { habitId: true, completedAt: true }
     }),
     prisma.task.findMany({
-      where: { userId: user.id, status: "COMPLETED", completedAt: { gte: thirtyDaysAgo } }
+      where: { userId: user.id, status: "COMPLETED", completedAt: { gte: thirtyDaysAgo } },
+      select: { completedAt: true }
     }),
     prisma.studyAbroadApp.findMany({
       where: {
@@ -72,6 +68,10 @@ export async function getDashboardMetrics() {
       select: { dueDate: true }
     })
   ]);
+
+  const completedTasksToday = taskCompletions.filter(
+    tc => tc.completedAt && tc.completedAt >= startOfToday
+  ).length;
 
   const focusMinutes = pomodoroSessions.reduce((acc, curr) => acc + curr.duration, 0);
   const focusHours = (focusMinutes / 60).toFixed(1);

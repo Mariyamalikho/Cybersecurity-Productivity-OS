@@ -1,8 +1,9 @@
+import { cache } from "react";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { prisma } from "./prisma";
 import { redirect } from "next/navigation";
 
-export async function ensureUserExists() {
+export const ensureUserExists = cache(async () => {
   const { userId } = await auth();
   if (!userId) {
     redirect("/sign-in");
@@ -37,4 +38,4 @@ export async function ensureUserExists() {
   });
 
   return newUser;
-}
+});

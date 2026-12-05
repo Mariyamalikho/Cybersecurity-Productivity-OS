@@ -105,7 +105,7 @@ export async function getTkrsState() {
   const tomorrowStart = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
   const sevenDaysAgo = new Date(todayStart.getTime() - 7 * 24 * 60 * 60 * 1000);
 
-  const [tkrsRows, completedTasksToday, completedTasksWeek] = await Promise.all([
+  const [tkrsRows, completedTasksWeek] = await Promise.all([
     prisma.revisionNote.findMany({
       where: {
         userId: user.id,
@@ -114,13 +114,6 @@ export async function getTkrsState() {
         },
       },
       orderBy: { createdAt: "desc" },
-    }),
-    prisma.task.count({
-      where: {
-        userId: user.id,
-        status: "COMPLETED",
-        completedAt: { gte: todayStart },
-      },
     }),
     prisma.task.findMany({
       where: {
@@ -131,6 +124,10 @@ export async function getTkrsState() {
       select: { completedAt: true },
     }),
   ]);
+
+  const completedTasksToday = completedTasksWeek.filter(
+    (t) => t.completedAt && t.completedAt >= todayStart
+  ).length;
 
   const cards: KnowledgeCardRecord[] = [];
   const programmingExercises: ProgrammingExerciseRecord[] = [];

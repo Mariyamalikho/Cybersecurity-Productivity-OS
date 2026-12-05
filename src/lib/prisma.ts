@@ -9,7 +9,7 @@ function buildServerlessDbUrl(rawUrl?: string): string | undefined {
   }
   if (url.includes(":6543/") && !url.includes("pgbouncer=true")) {
     const sep = url.includes("?") ? "&" : "?";
-    url = `${url}${sep}pgbouncer=true&connection_limit=3&pool_timeout=30`;
+    url = `${url}${sep}pgbouncer=true&connection_limit=5&pool_timeout=30`;
   }
   return url;
 }
