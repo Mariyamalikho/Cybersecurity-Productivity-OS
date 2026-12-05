@@ -92,6 +92,11 @@ export async function getDashboardMetrics() {
     }
   });
 
+  pomodoroSessions.forEach(ps => {
+    const d = getPktDateKey(ps.completedAt);
+    activityMap[d] = (activityMap[d] || 0) + 1;
+  });
+
   const heatmapData = Object.entries(activityMap).map(([date, count]) => ({
     date,
     count
@@ -128,21 +133,31 @@ export async function getDashboardMetrics() {
 }
 
 export async function logPomodoroSession(durationMinutes: number) {
-  const user = await ensureUserExists();
-  
-  await prisma.pomodoroSession.create({
-    data: {
-      userId: user.id,
-      duration: durationMinutes,
-    }
-  });
+  try {
+    const user = await ensureUserExists();
 
-  // Reward 5 XP for a 25 min session
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { xp: { increment: 5 } }
-  });
+    await prisma.pomodoroSession.create({
+      data: {
+        userId: user.id,
+        duration: durationMinutes,
+      }
+    });
 
-  revalidatePath("/");
-  revalidatePath("/analytics");
+    // Reward 5 XP for a 25 min session
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { xp: { increment: 5 } }
+    });
+
+    revalidatePath("/");
+    revalidatePath("/analytics");
+    revalidatePath("/achievements");
+    return { success: true as const };
+  } catch (error: any) {
+    console.error("Failed to log Pomodoro session:", error);
+    return {
+      success: false as const,
+      error: error?.message || "Could not save focus session.",
+    };
+  }
 }

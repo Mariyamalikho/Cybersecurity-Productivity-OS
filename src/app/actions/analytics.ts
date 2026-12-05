@@ -2,12 +2,13 @@
 
 import { prisma } from "@/lib/prisma";
 import { ensureUserExists } from "@/lib/auth";
+import { getPktDateKey, getPktStartOfDay } from "@/lib/timezone";
 
 export async function getAnalyticsData() {
   const user = await ensureUserExists();
   
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  const todayStart = getPktStartOfDay();
+  const thirtyDaysAgo = new Date(todayStart.getTime() - 29 * 24 * 60 * 60 * 1000);
 
   const [taskCompletions, habitCompletions, pomodoroSessions] = await Promise.all([
     prisma.task.findMany({
@@ -21,40 +22,30 @@ export async function getAnalyticsData() {
     })
   ]);
 
-  // Aggregate by day
+  // Aggregate by PKT day
   const dailyData: Record<string, { tasks: number, habits: number, focusMinutes: number }> = {};
-  
-  const getLocalDateStr = (d: Date) => {
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
 
-  // Initialize last 30 days with 0
+  // Initialize last 30 PKT days with 0
   for (let i = 29; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const dateStr = getLocalDateStr(d);
+    const d = new Date(todayStart.getTime() - i * 24 * 60 * 60 * 1000);
+    const dateStr = getPktDateKey(d);
     dailyData[dateStr] = { tasks: 0, habits: 0, focusMinutes: 0 };
   }
 
-  const formatDate = (date: Date) => getLocalDateStr(date);
-
   taskCompletions.forEach(tc => {
     if (tc.completedAt) {
-      const d = formatDate(tc.completedAt);
+      const d = getPktDateKey(tc.completedAt);
       if (dailyData[d]) dailyData[d].tasks += 1;
     }
   });
 
   habitCompletions.forEach(hc => {
-    const d = formatDate(hc.completedAt);
+    const d = getPktDateKey(hc.completedAt);
     if (dailyData[d]) dailyData[d].habits += 1;
   });
 
   pomodoroSessions.forEach(ps => {
-    const d = formatDate(ps.completedAt);
+    const d = getPktDateKey(ps.completedAt);
     if (dailyData[d]) dailyData[d].focusMinutes += ps.duration;
   });
 
