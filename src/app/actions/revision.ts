@@ -4,7 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { ensureUserExists } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { generateWithFallback } from "@/lib/gemini";
-import { getPktDayBounds, getPktStartOfDay } from "@/lib/timezone";
+import { getPktDateKey, getPktDayBounds, getPktStartOfDay } from "@/lib/timezone";
+import { INTERNAL_REVISION_CATEGORIES } from "@/lib/tkrs";
 import fs from "fs";
 import path from "path";
 
@@ -55,23 +56,52 @@ export async function generateRevisionNote(
     if (!user) throw new Error("Unauthorized");
 
     const isValidDayKey = Boolean(dayKey && /^\d{4}-\d{2}-\d{2}$/.test(dayKey));
+    const targetDayKey = isValidDayKey && dayKey ? dayKey : getPktDateKey();
     let noteDate = new Date();
     let completedTasks: { title: string; category: string }[];
 
-    if (type === "daily" && isValidDayKey && dayKey) {
-      const bounds = getPktDayBounds(dayKey);
+    if (type === "daily") {
+      const bounds = getPktDayBounds(targetDayKey);
       noteDate = bounds.noteDate;
-      completedTasks = await prisma.task.findMany({
+
+      const existingNote = await prisma.revisionNote.findFirst({
         where: {
           userId: user.id,
-          scope: "DAILY",
-          status: "COMPLETED",
-          dueDate: { gte: bounds.start, lte: bounds.end }
+          category: { notIn: [...INTERNAL_REVISION_CATEGORIES] },
+          date: { gte: bounds.start, lte: bounds.end }
         },
-        select: { title: true, category: true }
+        select: { id: true }
       });
+
+      if (existingNote) {
+        throw new Error(`Revision note already exists for ${targetDayKey}.`);
+      }
+
+      if (isValidDayKey && dayKey) {
+        completedTasks = await prisma.task.findMany({
+          where: {
+            userId: user.id,
+            scope: "DAILY",
+            status: "COMPLETED",
+            dueDate: { gte: bounds.start, lte: bounds.end }
+          },
+          select: { title: true, category: true }
+        });
+      } else {
+        completedTasks = await prisma.task.findMany({
+          where: {
+            userId: user.id,
+            status: "COMPLETED",
+            OR: [
+              { completedAt: { gte: bounds.start, lte: bounds.end } },
+              { dueDate: { gte: bounds.start, lte: bounds.end } }
+            ]
+          },
+          select: { title: true, category: true }
+        });
+      }
     } else {
-      const daysAgo = type === "daily" ? 2 : type === "weekly" ? 7 : 30;
+      const daysAgo = type === "weekly" ? 7 : 30;
       const todayStart = getPktStartOfDay();
       const startDate = new Date(todayStart.getTime() - daysAgo * 24 * 60 * 60 * 1000);
       const endDate = new Date();
@@ -89,7 +119,7 @@ export async function generateRevisionNote(
     if (completedTasks.length === 0) {
       throw new Error(
         isValidDayKey
-          ? `No completed tasks found for ${dayKey}.`
+          ? `No completed tasks found for ${targetDayKey}.`
           : `No completed tasks found for ${type} revision.`
       );
     }

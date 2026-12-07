@@ -26,7 +26,7 @@ export function RevisionClient({
       setSuccessMsg(null);
       const res = await generateRevisionNote(type, dayKey);
       if (res.success) {
-        setSuccessMsg(`Generated ${res.count} notes (+${res.earnedXp} XP)`);
+        setSuccessMsg(`Generated ${res.count} ${res.count === 1 ? "note" : "notes"} (+${res.earnedXp} XP)`);
         router.refresh();
       } else {
         setError(res.error || "Failed to generate revision note.");

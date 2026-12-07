@@ -58,7 +58,7 @@ export function TaskClient({
       if (res.success) {
         setNoteStatus((prev) => ({
           ...prev,
-          [dayKey]: { msg: `Generated ${res.count} notes (+${res.earnedXp} XP)` },
+          [dayKey]: { msg: `Generated ${res.count} ${res.count === 1 ? "note" : "notes"} (+${res.earnedXp} XP)` },
         }));
         router.refresh();
       } else {
